@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AudioDL</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <svg class="svg-defs" aria-hidden="true">
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11 4.93"/><path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 1 0 7.07 7.07L13 19.07"/></symbol>
+    <symbol id="i-clipboard" viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><rect x="9" y="9" width="6" height="6" rx="1"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></symbol>
+    <symbol id="i-drop" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
+  </svg>
+
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 44 44">
+            <rect x="8"  y="17" width="3" height="10" rx="1.5" fill="#fff"/>
+            <rect x="13" y="13" width="3" height="18" rx="1.5" fill="#fff"/>
+            <rect x="18" y="9"  width="3" height="26" rx="1.5" fill="#fff"/>
+            <rect x="23" y="5"  width="3" height="34" rx="1.5" fill="#fff"/>
+            <rect x="28" y="10" width="3" height="24" rx="1.5" fill="#fff"/>
+            <rect x="33" y="15" width="3" height="14" rx="1.5" fill="#fff"/>
+            <rect x="38" y="18" width="3" height="8"  rx="1.5" fill="#fff" opacity="0.85"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>AudioDL</h1>
+          <p>URL에서 음원·영상을 내려받아 저장</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="folderBtn" class="pill" title="저장 폴더 변경">
+          <svg class="icon"><use href="#i-folder"/></svg>
+          <span id="folderName">AudioDL</span>
+          <svg class="icon tiny"><use href="#i-chevron"/></svg>
+        </button>
+        <button id="settingsBtn" class="icon-btn" title="설정">
+          <svg class="icon"><use href="#i-sliders"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <section class="input-bar">
+      <div class="input-wrap">
+        <svg class="icon muted"><use href="#i-link"/></svg>
+        <input id="urlInput" type="text" placeholder="영상 또는 음원 URL을 붙여넣으세요" autocomplete="off" spellcheck="false">
+        <button id="pasteBtn" class="icon-btn subtle" title="클립보드에서 붙여넣기">
+          <svg class="icon"><use href="#i-clipboard"/></svg>
+        </button>
+      </div>
+      <button id="addBtn" class="btn primary" disabled>
+        <svg class="icon"><use href="#i-plus"/></svg>
+        추가
+      </button>
+    </section>
+
+    <main id="queue" class="queue"></main>
+
+    <footer class="footer">
+      <div class="format-area">
+        <div class="format-row">
+          <div id="formatPicker" class="segmented" role="tablist" aria-label="출력 포맷">
+            <button data-format="flac">FLAC</button>
+            <button data-format="wav">WAV</button>
+            <button data-format="mp3">MP3</button>
+            <button data-format="copy">원본</button>
+            <button data-format="mp4">MP4</button>
+          </div>
+          <select id="resolutionSelect" class="select" title="MP4 해상도" hidden>
+            <option value="0">최고 화질</option>
+            <option value="2160">2160p</option>
+            <option value="1440">1440p</option>
+            <option value="1080">1080p</option>
+            <option value="720">720p</option>
+            <option value="480">480p</option>
+            <option value="360">360p</option>
+          </select>
+        </div>
+        <div id="formatDetail" class="format-detail"></div>
+      </div>
+      <div id="summary" class="summary"></div>
+      <div class="footer-actions">
+        <button id="clearBtn" class="link-btn" hidden>완료 항목 정리</button>
+        <button id="stopBtn" class="btn danger" hidden>모두 중지</button>
+        <button id="startBtn" class="btn primary large" disabled>
+          <svg class="icon"><use href="#i-download"/></svg>
+          다운로드 시작
+        </button>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast" role="status"></div>
+
+    <div id="dropOverlay" class="drop-overlay" hidden>
+      <div class="drop-card">
+        <svg class="icon big"><use href="#i-drop"/></svg>
+        <strong>여기에 놓으면 목록에 추가됩니다</strong>
+      </div>
+    </div>
+
+    <div id="settingsModal" class="modal-backdrop" hidden>
+      <div class="modal" role="dialog" aria-modal="true" aria-label="설정">
+        <div class="modal-head">
+          <h2>설정</h2>
+          <button id="closeSettings" class="btn ghost">닫기</button>
+        </div>
+        <div class="modal-body">
+          <section class="setting-group">
+            <h3>다운로드 도구</h3>
+            <label class="field">
+              <span>yt-dlp</span>
+              <input id="ytdlpInput" class="text-input mono" type="text" spellcheck="false">
+            </label>
+            <label class="field">
+              <span>ffmpeg</span>
+              <input id="ffmpegInput" class="text-input mono" type="text" spellcheck="false">
+            </label>
+            <div class="row">
+              <button id="autoToolsBtn" class="btn">자동 감지</button>
+              <button id="checkToolsBtn" class="btn">도구 확인</button>
+              <span id="toolVersions" class="hint">확인 중…</span>
+            </div>
+          </section>
+
+          <section class="setting-group">
+            <h3>저장</h3>
+            <div class="row spread">
+              <span>저장 폴더</span>
+              <span id="settingsOutputPath" class="path"></span>
+              <button id="settingsFolderBtn" class="btn">변경</button>
+            </div>
+          </section>
+
+          <section class="setting-group">
+            <h3>동작</h3>
+            <div class="row spread">
+              <label for="concurrentSelect">동시 다운로드</label>
+              <select id="concurrentSelect" class="select small">
+                <option value="1">1개</option>
+                <option value="2">2개</option>
+                <option value="3">3개</option>
+                <option value="4">4개</option>
+                <option value="5">5개</option>
+                <option value="6">6개</option>
+              </select>
+            </div>
+            <label class="row spread">
+              <span>메타데이터 태그 삽입</span>
+              <input id="embedMetaToggle" type="checkbox" class="toggle">
+            </label>
+            <label class="row spread">
+              <span>커버 이미지 삽입 (MP3 전용)</span>
+              <input id="embedThumbToggle" type="checkbox" class="toggle">
+            </label>
+            <label class="row spread">
+              <span>완료 시 알림음</span>
+              <input id="playSoundToggle" type="checkbox" class="toggle">
+            </label>
+          </section>
+
+          <section class="setting-group">
+            <h3>정보</h3>
+            <div class="row spread">
+              <span>버전</span>
+              <span id="appVersion">1.1.0</span>
+            </div>
+            <p class="hint paragraph">AudioDL은 yt-dlp와 ffmpeg를 사용해 URL에서 오디오·영상을 추출합니다. 스트리밍 원본이 손실 압축이면 FLAC으로 저장해도 추가 손실만 막아줍니다.</p>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

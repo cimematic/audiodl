@@ -1,0 +1,121 @@
+name: Build & Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build AudioDL.app (universal)
+        run: ./build.sh
+
+      - name: Package macOS app
+        run: |
+          mkdir -p out
+          ditto -c -k --sequesterRsrc --keepParent dist/AudioDL.app out/AudioDL-macOS-universal.zip
+          ls -lh out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AudioDL-macOS-universal
+          path: out/AudioDL-macOS-universal.zip
+          if-no-files-found: error
+
+  build-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: windows/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download bundled tools (yt-dlp, ffmpeg, ffprobe)
+        shell: pwsh
+        run: ./scripts/fetch-tools.ps1
+
+      - name: Build Windows installers
+        run: npm run dist:win
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+
+      - name: List release files
+        run: Get-ChildItem release | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AudioDL-Windows-x64
+          path: |
+            windows/release/AudioDL-Setup-*.exe
+            windows/release/AudioDL-Portable-*.exe
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-macos, build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Show release assets
+        run: ls -lh artifacts
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          body: |
+            ## AudioDL v1.1.0
+
+            URL에서 음원과 영상을 내려받는 macOS · Windows 앱입니다.
+            FLAC · WAV · MP3 · 원본 오디오 · **MP4(해상도 선택)** 를 지원합니다.
+
+            ### 다운로드
+
+            | OS | 파일 | 설명 |
+            |---|---|---|
+            | macOS 14+ (Apple Silicon · Intel) | `AudioDL-macOS-universal.zip` | 압축을 풀어 `AudioDL.app`을 응용 프로그램 폴더로 이동 |
+            | Windows 10/11 (x64) | `AudioDL-Setup-1.1.0.exe` | 설치 마법사 (바로 가기 생성) |
+            | Windows 10/11 (x64) | `AudioDL-Portable-1.1.0.exe` | 설치 없이 실행하는 포터블 버전 |
+
+            Windows 버전에는 `yt-dlp.exe`, `ffmpeg.exe`, `ffprobe.exe`가 함께 포함되어 별도 설치가 필요 없습니다.
+            macOS 버전은 `brew install yt-dlp ffmpeg`가 필요합니다.
+
+            ### macOS 첫 실행 안내
+
+            ad-hoc 서명만 되어 있어 처음 실행 시 Gatekeeper 경고가 나타날 수 있습니다.
+            응용 프로그램 폴더에 옮긴 뒤 터미널에서 아래를 한 번 실행하세요.
+
+            ```bash
+            xattr -dr com.apple.quarantine /Applications/AudioDL.app
+            ```
+
+            ### 주요 기능
+
+            - URL 붙여넣기 · 드래그 앤 드롭 · `urls.txt` 일괄 추가
+            - MP4 동영상 저장 + 해상도 선택 (최고 화질 / 2160p / 1440p / 1080p / 720p / 480p / 360p)
+            - FLAC(무손실) · WAV · MP3 · 원본 오디오 추출
+            - 항목별 진행률 · 속도 · 남은 시간, 동시 다운로드, 취소 · 재시도
+            - 메타데이터 태그 삽입, 완료 시 알림음, 설정 저장
+            - macOS CLI 모드: `audiodl <URL> -f mp4 -r 1080`
+            - Windows CLI 모드: `AudioDL.exe --cli <URL> -f mp4 -r 1080`
