@@ -5,13 +5,17 @@ $bin = Join-Path $root "resources\bin"
 New-Item -ItemType Directory -Force -Path $bin | Out-Null
 
 Write-Host "Downloading yt-dlp.exe..."
-curl.exe -fsSL --retry 3 -o (Join-Path $bin "yt-dlp.exe") "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"
+curl.exe -fsSL --retry 3 --retry-delay 3 --connect-timeout 20 --max-time 900 `
+  -o (Join-Path $bin "yt-dlp.exe") `
+  "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"
 if ($LASTEXITCODE -ne 0) { throw "yt-dlp download failed" }
 
-Write-Host "Downloading ffmpeg (essentials build)..."
+Write-Host "Downloading ffmpeg (BtbN win64 GPL build)..."
 $ffmpegZip = Join-Path $env:TEMP "audiodl-ffmpeg.zip"
 $ffmpegDir = Join-Path $env:TEMP "audiodl-ffmpeg"
-curl.exe -fsSL --retry 3 -o $ffmpegZip "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip"
+curl.exe -fsSL --retry 3 --retry-delay 3 --connect-timeout 20 --max-time 900 `
+  -o $ffmpegZip `
+  "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip"
 if ($LASTEXITCODE -ne 0) { throw "ffmpeg download failed" }
 
 if (Test-Path $ffmpegDir) { Remove-Item -Recurse -Force $ffmpegDir }
