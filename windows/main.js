@@ -11,6 +11,7 @@ const IS_WIN = process.platform === 'win32';
 const EXE = IS_WIN ? '.exe' : '';
 const FORMATS = ['flac', 'wav', 'mp3', 'copy', 'mp4'];
 const RESOLUTIONS = [0, 2160, 1440, 1080, 720, 480, 360];
+const COOKIE_BROWSERS = ['none', 'chrome', 'safari', 'firefox', 'edge', 'brave'];
 
 let mainWindow = null;
 let settings = null;
@@ -74,6 +75,9 @@ function loadSettings() {
     maxConcurrent: 3,
     ytdlpPath: '',
     ffmpegPath: '',
+    cookieBrowser: 'none',
+    cookieProfile: '',
+    cookiesFile: '',
     ...saved
   };
   if (!FORMATS.includes(next.format)) next.format = 'flac';
@@ -83,6 +87,9 @@ function loadSettings() {
   if (!isExecutable(next.ytdlpPath)) next.ytdlpPath = findTool('yt-dlp');
   if (!isExecutable(next.ffmpegPath)) next.ffmpegPath = findTool('ffmpeg');
   if (typeof next.outputDir !== 'string' || !next.outputDir) next.outputDir = defaultOutputDir();
+  if (!COOKIE_BROWSERS.includes(next.cookieBrowser)) next.cookieBrowser = 'none';
+  next.cookieProfile = typeof next.cookieProfile === 'string' ? next.cookieProfile.trim() : '';
+  next.cookiesFile = typeof next.cookiesFile === 'string' ? next.cookiesFile.trim() : '';
   settings = next;
   return next;
 }
@@ -133,7 +140,7 @@ function derivedState() {
 }
 
 function statePayload() {
-  return { items, settings, derived: derivedState(), platform: process.platform };
+  return { items, settings, derived: derivedState(), platform: process.platform, version: app.getVersion() };
 }
 
 function sendStateNow() {
@@ -151,6 +158,32 @@ function broadcast() {
 }
 
 // --------------------------------------------------------------- download
+
+function expandedCookiesFile() {
+  const raw = (settings.cookiesFile || '').trim();
+  if (!raw) return '';
+  if (raw === '~') return os.homedir();
+  if (raw.startsWith('~/') || raw.startsWith('~\\')) return path.join(os.homedir(), raw.slice(1));
+  return raw;
+}
+
+function cookieBrowserSpec() {
+  if (!settings.cookieBrowser || settings.cookieBrowser === 'none') return '';
+  const profile = (settings.cookieProfile || '').trim();
+  return profile ? `${settings.cookieBrowser}:${profile}` : settings.cookieBrowser;
+}
+
+function cookieFileError() {
+  const file = expandedCookiesFile();
+  if (!file) return '';
+  try {
+    if (!fs.statSync(file).isFile()) return `쿠키 파일을 찾을 수 없습니다: ${file}`;
+    fs.accessSync(file, fs.constants.R_OK);
+    return '';
+  } catch {
+    return `쿠키 파일을 찾을 수 없습니다: ${file}`;
+  }
+}
 
 function videoFormatSelector(height) {
   const limit = height > 0 ? `[height<=?${height}]` : '';
@@ -192,6 +225,13 @@ function buildArgs(item) {
     if (settings.embedThumbnail && item.format === 'mp3') args.push('--embed-thumbnail');
     if (item.format === 'mp3') args.push('--audio-quality', '0');
   }
+  const cookieFile = expandedCookiesFile();
+  if (cookieFile) {
+    args.push('--cookies', cookieFile);
+  } else {
+    const browserSpec = cookieBrowserSpec();
+    if (browserSpec) args.push('--cookies-from-browser', browserSpec);
+  }
   args.push(item.url);
   return args;
 }
@@ -216,11 +256,22 @@ function cleanMetric(value) {
 
 function friendlyError(lines, code) {
   const joined = lines.join('\n');
+  const lower = joined.toLowerCase();
   if (joined.includes('Unsupported URL')) return '지원하지 않는 URL입니다.';
   if (joined.includes('HTTP Error 404')) return '404: 파일을 찾을 수 없습니다.';
   if (joined.includes('HTTP Error 403')) return '403: 접근이 거부되었습니다.';
+  if (lower.includes('you do not have access')) {
+    return '이 게시물에 접근 권한이 없습니다. 로그인 또는 멤버십(후원) 권한이 필요합니다.';
+  }
+  if (lower.includes('failed to decrypt') || lower.includes('failed to extract') ||
+      (lower.includes('could not find') && lower.includes('cookie')) ||
+      lower.includes('keychain') || lower.includes('cookie database')) {
+    return '브라우저 쿠키를 읽지 못했습니다. 브라우저를 종료한 뒤 다시 시도하거나 쿠키 파일(cookies.txt)을 사용하세요.';
+  }
   if (joined.includes('Private video') || joined.includes('members-only')) return '비공개 또는 멤버 전용 영상입니다.';
-  if (joined.includes('Sign in to confirm') || joined.includes('cookies')) return '로그인이 필요한 콘텐츠입니다. 쿠키 설정이 필요합니다.';
+  if (joined.includes('Sign in to confirm') || lower.includes('login required') || lower.includes('sign in') || lower.includes('cookies')) {
+    return '로그인이 필요한 콘텐츠입니다. 설정 → 인증에서 브라우저 쿠키나 쿠키 파일을 지정하세요.';
+  }
   if (joined.includes('ffmpeg not found') || joined.includes('ffprobe')) return 'ffmpeg를 찾을 수 없습니다. 설정에서 경로를 확인하세요.';
   if (joined.includes('Requested format is not available')) return '사용 가능한 오디오/영상 형식이 없습니다.';
   if (joined.includes('Video unavailable') || joined.includes('This video is unavailable')) return '사용할 수 없는 영상입니다.';
@@ -256,6 +307,13 @@ function startItem(item) {
   if (!isExecutable(settings.ytdlpPath) || !isExecutable(settings.ffmpegPath)) {
     item.status = 'failed';
     item.detail = 'yt-dlp 또는 ffmpeg를 찾을 수 없습니다. 설정에서 경로를 확인하세요.';
+    broadcast();
+    return;
+  }
+  const cookieProblem = cookieFileError();
+  if (cookieProblem) {
+    item.status = 'failed';
+    item.detail = cookieProblem;
     broadcast();
     return;
   }
@@ -537,6 +595,11 @@ function filterSettings(patch) {
   if (typeof patch.outputDir === 'string' && patch.outputDir) next.outputDir = patch.outputDir;
   if (typeof patch.ytdlpPath === 'string') next.ytdlpPath = patch.ytdlpPath;
   if (typeof patch.ffmpegPath === 'string') next.ffmpegPath = patch.ffmpegPath;
+  if (patch.cookieBrowser !== undefined && COOKIE_BROWSERS.includes(patch.cookieBrowser)) {
+    next.cookieBrowser = patch.cookieBrowser;
+  }
+  if (typeof patch.cookieProfile === 'string') next.cookieProfile = patch.cookieProfile.trim();
+  if (typeof patch.cookiesFile === 'string') next.cookiesFile = patch.cookiesFile.trim();
   return next;
 }
 
@@ -556,17 +619,18 @@ function applySettings(patch) {
 function toolVersion(toolPath) {
   if (!isExecutable(toolPath)) return null;
   try {
-    const result = spawnSync(toolPath, ['--version'], {
+    const isFfmpeg = path.basename(toolPath).toLowerCase().startsWith('ffmpeg');
+    const result = spawnSync(toolPath, [isFfmpeg ? '-version' : '--version'], {
       windowsHide: true,
       timeout: 6000,
       encoding: 'utf8'
     });
     if (result.status !== 0) return null;
-    const firstLine = String(result.stdout || '').split(/\r?\n/)[0].trim();
+    const output = String(result.stdout || '').trim() || String(result.stderr || '').trim();
+    const firstLine = output.split(/\r?\n/)[0].trim();
     if (!firstLine) return null;
-    if (firstLine.startsWith('ffmpeg version ')) {
-      return firstLine.slice('ffmpeg version '.length).slice(0, 24);
-    }
+    const ffmpegMatch = firstLine.match(/^ffmpeg version (\S+)/);
+    if (ffmpegMatch) return ffmpegMatch[1];
     return firstLine.slice(0, 40);
   } catch {
     return null;
@@ -680,6 +744,21 @@ function registerIpc() {
     ffmpeg: toolVersion(settings.ffmpegPath)
   }));
 
+  ipcMain.handle('cookies:choose', async () => {
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: '쿠키 파일 선택 (cookies.txt)',
+      defaultPath: expandedCookiesFile() || os.homedir(),
+      properties: ['openFile'],
+      filters: [
+        { name: '쿠키 텍스트 파일', extensions: ['txt'] },
+        { name: '모든 파일', extensions: ['*'] }
+      ]
+    });
+    if (result.canceled || !result.filePaths.length) return statePayload();
+    applySettings({ cookiesFile: result.filePaths[0] });
+    return statePayload();
+  });
+
   ipcMain.handle('clipboard:read', () => clipboard.readText());
 
   ipcMain.handle('app:info', () => ({
@@ -727,6 +806,10 @@ function createWindow(options = {}) {
         try {
           sendStateNow();
           await new Promise((resolve) => setTimeout(resolve, 900));
+          if (process.argv.includes('--settings')) {
+            await mainWindow.webContents.executeJavaScript("document.getElementById('settingsBtn').click()");
+            await new Promise((resolve) => setTimeout(resolve, 700));
+          }
           const image = await mainWindow.webContents.capturePage();
           fs.writeFileSync(options.snapshot, image.toPNG());
           console.log(`스냅샷 저장: ${options.snapshot}`);
@@ -769,6 +852,9 @@ function loadSnapshotState() {
   ];
   settings.format = 'mp4';
   settings.videoHeight = 1080;
+  settings.cookieBrowser = 'chrome';
+  settings.cookieProfile = 'Default';
+  settings.cookiesFile = '';
 }
 
 function waitForSettle(timeoutMs) {
@@ -886,10 +972,24 @@ async function runSelfTest() {
 // ------------------------------------------------------------------- CLI
 
 function parseCliArgs(argv) {
-  const options = { url: null, format: 'flac', videoHeight: 1080, outputDir: defaultOutputDir() };
+  const options = {
+    url: null,
+    format: 'flac',
+    videoHeight: 1080,
+    outputDir: defaultOutputDir(),
+    cookiesFile: '',
+    cookiesBrowser: '',
+    cookiesFromBrowser: ''
+  };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (arg === '-f' || arg === '--format') {
+    if (arg === '--cookies') {
+      options.cookiesFile = String(argv[i + 1] || '');
+      i += 1;
+    } else if (arg === '--cookies-from-browser') {
+      options.cookiesFromBrowser = String(argv[i + 1] || '');
+      i += 1;
+    } else if (arg === '-f' || arg === '--format') {
       const value = String(argv[i + 1] || '').toLowerCase();
       i += 1;
       if (FORMATS.includes(value)) options.format = value;
@@ -913,7 +1013,7 @@ async function runCli(argv) {
   app.setPath('userData', path.join(os.tmpdir(), 'audiodl-cli'));
   loadSettings();
   const options = parseCliArgs(argv);
-  const usage = '사용법: AudioDL --cli <URL> [-f flac|wav|mp3|copy|mp4] [-r 2160|1440|1080|720|480|360|best] [-o 저장폴더]';
+  const usage = '사용법: AudioDL --cli <URL> [-f flac|wav|mp3|copy|mp4] [-r 2160|1440|1080|720|480|360|best] [-o 저장폴더] [--cookies cookies.txt | --cookies-from-browser chrome[:Profile 1]]';
   if (!options.url || !/^https?:\/\//i.test(options.url)) {
     console.log(usage);
     app.exit(options.url ? 1 : 0);
@@ -928,6 +1028,16 @@ async function runCli(argv) {
   settings.videoHeight = options.videoHeight;
   settings.outputDir = options.outputDir;
   settings.maxConcurrent = 1;
+  settings.cookiesFile = options.cookiesFile;
+  settings.cookieBrowser = 'none';
+  settings.cookieProfile = '';
+  if (!options.cookiesFile && options.cookiesFromBrowser) {
+    const [browser, ...rest] = options.cookiesFromBrowser.split(':');
+    if (COOKIE_BROWSERS.includes(browser) && browser !== 'none') {
+      settings.cookieBrowser = browser;
+      settings.cookieProfile = rest.join(':');
+    }
+  }
   addItems(options.url);
   console.log('다운로드 준비 중');
   startAll();

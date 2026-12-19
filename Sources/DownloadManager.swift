@@ -12,6 +12,9 @@ final class DownloadManager: ObservableObject {
     @Published var maxConcurrent = 3 { didSet { queue.maxConcurrentOperationCount = maxConcurrent; persist() } }
     @Published var ytdlpPath = "" { didSet { persist() } }
     @Published var ffmpegPath = "" { didSet { persist() } }
+    @Published var cookieBrowser: CookieBrowser = .none { didSet { persist() } }
+    @Published var cookieProfile = "" { didSet { persist() } }
+    @Published var cookiesFile = "" { didSet { persist() } }
     @Published var isDropTargeted = false
     @Published var showSettings = false
     @Published var toast: String?
@@ -40,6 +43,9 @@ final class DownloadManager: ObservableObject {
         maxConcurrent = min(max(savedConcurrent, 1), 6)
         ytdlpPath = ToolLocator.resolve(saved: defaults.string(forKey: "ytdlpPath"), name: "yt-dlp")
         ffmpegPath = ToolLocator.resolve(saved: defaults.string(forKey: "ffmpegPath"), name: "ffmpeg")
+        cookieBrowser = CookieBrowser(rawValue: defaults.string(forKey: "cookieBrowser") ?? "") ?? .none
+        cookieProfile = defaults.string(forKey: "cookieProfile") ?? ""
+        cookiesFile = defaults.string(forKey: "cookiesFile") ?? ""
 
         queue.maxConcurrentOperationCount = maxConcurrent
         try? FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
@@ -143,6 +149,12 @@ final class DownloadManager: ObservableObject {
     }
 
     private func enqueue(_ item: DownloadItem) {
+        let cookieFile = cookiesFile.trimmingCharacters(in: .whitespacesAndNewlines)
+        let profile = cookieProfile.trimmingCharacters(in: .whitespacesAndNewlines)
+        var browserSpec = cookieBrowser.ytdlpName ?? ""
+        if !browserSpec.isEmpty, !profile.isEmpty {
+            browserSpec += ":\(profile)"
+        }
         let request = DownloadRequest(
             id: item.id,
             url: item.url,
@@ -152,7 +164,9 @@ final class DownloadManager: ObservableObject {
             ffmpegPath: ffmpegPath,
             embedMetadata: embedMetadata,
             embedThumbnail: embedThumbnail,
-            videoHeight: videoHeight
+            videoHeight: videoHeight,
+            cookiesFile: cookieFile.isEmpty ? "" : cookieFile,
+            cookiesBrowser: cookieFile.isEmpty ? browserSpec : ""
         )
 
         update(item.id) {
@@ -366,5 +380,8 @@ final class DownloadManager: ObservableObject {
         defaults.set(maxConcurrent, forKey: "maxConcurrent")
         defaults.set(ytdlpPath, forKey: "ytdlpPath")
         defaults.set(ffmpegPath, forKey: "ffmpegPath")
+        defaults.set(cookieBrowser.rawValue, forKey: "cookieBrowser")
+        defaults.set(cookieProfile, forKey: "cookieProfile")
+        defaults.set(cookiesFile, forKey: "cookiesFile")
     }
 }

@@ -6,6 +6,8 @@ enum CLIRunner {
         var format: AudioFormat = .flac
         var resolution = 1080
         var output = NSHomeDirectory() + "/Music/AudioDL"
+        var cookiesFile = ""
+        var cookiesBrowser = ""
 
         var index = 0
         while index < arguments.count {
@@ -32,6 +34,16 @@ enum CLIRunner {
                     } else if let height = Int(value) {
                         resolution = height
                     }
+                }
+            case "--cookies":
+                index += 1
+                if index < arguments.count {
+                    cookiesFile = arguments[index]
+                }
+            case "--cookies-from-browser":
+                index += 1
+                if index < arguments.count {
+                    cookiesBrowser = arguments[index]
                 }
             case "-h", "--help":
                 printUsage()
@@ -64,7 +76,9 @@ enum CLIRunner {
             ffmpegPath: ffmpeg,
             embedMetadata: true,
             embedThumbnail: false,
-            videoHeight: resolution
+            videoHeight: resolution,
+            cookiesFile: cookiesFile.isEmpty ? "" : (cookiesFile as NSString).expandingTildeInPath,
+            cookiesBrowser: cookiesFile.isEmpty ? cookiesBrowser : ""
         )
 
         var lastPercent = -1
@@ -113,12 +127,14 @@ enum CLIRunner {
 
         사용법:
           audiodl <URL> [-f flac|wav|mp3|copy|mp4] [-r 2160|1440|1080|720|480|360|best] [-o 저장폴더]
+                 [--cookies cookies.txt | --cookies-from-browser chrome[:Profile 1]]
           audiodl --cli <URL> [옵션]
           audiodl --help
 
         예시:
           audiodl "https://youtu.be/..." -f flac -o ~/Music
           audiodl "https://youtu.be/..." -f mp4 -r 1080 -o ~/Movies
+          audiodl "<회원 전용 URL>" -f mp4 --cookies-from-browser chrome
         """
         print(text)
     }

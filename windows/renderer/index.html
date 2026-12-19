@@ -175,10 +175,35 @@
           </section>
 
           <section class="setting-group">
+            <h3>인증 (회원 전용 · 로그인 콘텐츠)</h3>
+            <div class="field">
+              <span>브라우저</span>
+              <select id="cookieBrowserSelect" class="select small">
+                <option value="none">사용 안 함</option>
+                <option value="chrome">Chrome</option>
+                <option value="safari">Safari</option>
+                <option value="firefox">Firefox</option>
+                <option value="edge">Microsoft Edge</option>
+                <option value="brave">Brave</option>
+              </select>
+            </div>
+            <div class="field" id="cookieProfileField" hidden>
+              <span>프로필</span>
+              <input id="cookieProfileInput" class="text-input mono" type="text" spellcheck="false" placeholder="선택 (예: Default, Profile 1)">
+            </div>
+            <div class="field">
+              <span>쿠키 파일</span>
+              <input id="cookiesFileInput" class="text-input mono" type="text" spellcheck="false" placeholder="cookies.txt 경로 (선택)">
+              <button id="chooseCookiesBtn" class="btn">찾아보기…</button>
+            </div>
+            <p class="hint paragraph">본인 계정으로 로그인된 경우에만 동작합니다. 쿠키 파일을 지정하면 브라우저 쿠키보다 우선 사용합니다. Chrome 쿠키는 브라우저를 종료해야 읽을 수 있습니다.</p>
+          </section>
+
+          <section class="setting-group">
             <h3>정보</h3>
             <div class="row spread">
               <span>버전</span>
-              <span id="appVersion">1.1.0</span>
+              <span id="appVersion">1.2.0</span>
             </div>
             <p class="hint paragraph">AudioDL은 yt-dlp와 ffmpeg를 사용해 URL에서 오디오·영상을 추출합니다. 스트리밍 원본이 손실 압축이면 FLAC으로 저장해도 추가 손실만 막아줍니다.</p>
           </section>

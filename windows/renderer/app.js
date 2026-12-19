@@ -43,6 +43,11 @@
     embedMetaToggle: el('embedMetaToggle'),
     embedThumbToggle: el('embedThumbToggle'),
     playSoundToggle: el('playSoundToggle'),
+    cookieBrowserSelect: el('cookieBrowserSelect'),
+    cookieProfileField: el('cookieProfileField'),
+    cookieProfileInput: el('cookieProfileInput'),
+    cookiesFileInput: el('cookiesFileInput'),
+    chooseCookiesBtn: el('chooseCookiesBtn'),
     appVersion: el('appVersion')
   };
 
@@ -246,6 +251,11 @@ urls.txt 파일에 URL을 한 줄씩 적어 드롭해도 됩니다.</p>
     dom.embedMetaToggle.checked = Boolean(settings.embedMetadata);
     dom.embedThumbToggle.checked = Boolean(settings.embedThumbnail);
     dom.playSoundToggle.checked = Boolean(settings.playSound);
+    const browser = settings.cookieBrowser || 'none';
+    dom.cookieBrowserSelect.value = browser;
+    dom.cookieProfileField.hidden = browser === 'none';
+    if (document.activeElement !== dom.cookieProfileInput) dom.cookieProfileInput.value = settings.cookieProfile || '';
+    if (document.activeElement !== dom.cookiesFileInput) dom.cookiesFileInput.value = settings.cookiesFile || '';
   }
 
   function applyState(state, animate = true) {
@@ -254,7 +264,8 @@ urls.txt 파일에 URL을 한 줄씩 적어 드롭해도 됩니다.</p>
     renderQueue(state, animate);
     renderFooter(state);
     syncModalFields(state);
-    el('appVersion').textContent = '1.1.0';
+    const version = (state.version) || '1.2.0';
+    el('appVersion').textContent = version;
   }
 
   // ------------------------------------------------------------ actions
@@ -444,6 +455,13 @@ urls.txt 파일에 URL을 한 줄씩 적어 드롭해도 됩니다.</p>
     dom.embedMetaToggle.addEventListener('change', () => saveSetting({ embedMetadata: dom.embedMetaToggle.checked }));
     dom.embedThumbToggle.addEventListener('change', () => saveSetting({ embedThumbnail: dom.embedThumbToggle.checked }));
     dom.playSoundToggle.addEventListener('change', () => saveSetting({ playSound: dom.playSoundToggle.checked }));
+    dom.cookieBrowserSelect.addEventListener('change', () => saveSetting({ cookieBrowser: dom.cookieBrowserSelect.value }));
+    dom.cookieProfileInput.addEventListener('change', () => saveSetting({ cookieProfile: dom.cookieProfileInput.value.trim() }));
+    dom.cookiesFileInput.addEventListener('change', () => saveSetting({ cookiesFile: dom.cookiesFileInput.value.trim() }));
+    dom.chooseCookiesBtn.addEventListener('click', async () => {
+      const state = await api.chooseCookiesFile();
+      if (state) applyState(state, false);
+    });
 
     window.addEventListener('dragenter', (event) => {
       if (!event.dataTransfer || !Array.from(event.dataTransfer.types || []).some((type) => ['Files', 'text/plain', 'text/uri-list'].includes(type))) return;

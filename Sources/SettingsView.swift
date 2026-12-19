@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 struct SettingsView: View {
     @EnvironmentObject private var manager: DownloadManager
@@ -54,11 +55,45 @@ struct SettingsView: View {
                     Toggle("완료 시 알림음", isOn: $manager.playSound)
                 }
 
+                Section("인증 (회원 전용 · 로그인 콘텐츠)") {
+                    Picker("브라우저 쿠키", selection: $manager.cookieBrowser) {
+                        ForEach(CookieBrowser.allCases) { browser in
+                            Text(browser.label).tag(browser)
+                        }
+                    }
+                    if manager.cookieBrowser != .none {
+                        HStack(spacing: 8) {
+                            Text("프로필")
+                                .frame(width: 56, alignment: .leading)
+                            TextField("선택 (예: Default, Profile 1)", text: $manager.cookieProfile)
+                                .textFieldStyle(.roundedBorder)
+                                .font(.system(size: 11, design: .monospaced))
+                            Button("초기화") { manager.cookieProfile = "" }
+                                .help("기본 프로필을 사용합니다")
+                        }
+                    }
+                    HStack(spacing: 8) {
+                        Text("쿠키 파일")
+                            .frame(width: 56, alignment: .leading)
+                        TextField("cookies.txt 경로 (선택)", text: $manager.cookiesFile)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.system(size: 11, design: .monospaced))
+                        Button("찾아보기…") { chooseCookieFile() }
+                        if !manager.cookiesFile.isEmpty {
+                            Button("지우기") { manager.cookiesFile = "" }
+                        }
+                    }
+                    Text("본인 계정으로 로그인된 경우에만 동작합니다. 쿠키 파일을 지정하면 브라우저 쿠키보다 우선 사용합니다. Chrome 쿠키는 macOS 키체인 접근 허용이 필요할 수 있습니다.")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
                 Section("정보") {
                     HStack {
                         Text("버전")
                         Spacer()
-                        Text("1.1.0")
+                        Text("1.2.0")
                             .foregroundStyle(.secondary)
                     }
                     Text("AudioDL은 yt-dlp와 ffmpeg를 사용해 URL에서 오디오를 추출합니다. YouTube 등 스트리밍 소스는 원본이 손실 압축이므로 FLAC으로 저장해도 추가 손실은 없습니다.")
@@ -70,8 +105,24 @@ struct SettingsView: View {
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
         }
-        .frame(width: 540, height: 510)
+        .frame(width: 560, height: 680)
         .onAppear(perform: checkVersions)
+    }
+
+    private func chooseCookieFile() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.message = "브라우저에서 내보낸 cookies.txt 파일을 선택하세요"
+        panel.prompt = "선택"
+        if let current = manager.cookiesFile.removingPercentEncoding, !current.isEmpty {
+            let url = URL(fileURLWithPath: (current as NSString).expandingTildeInPath)
+            panel.directoryURL = url.deletingLastPathComponent()
+        }
+        if panel.runModal() == .OK, let url = panel.url {
+            manager.cookiesFile = url.path
+        }
     }
 
     private func toolRow(title: String,

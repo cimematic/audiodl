@@ -10,6 +10,8 @@ struct DownloadRequest {
     let embedMetadata: Bool
     let embedThumbnail: Bool
     let videoHeight: Int
+    let cookiesFile: String
+    let cookiesBrowser: String
 }
 
 enum DownloadResult {
@@ -72,6 +74,7 @@ final class DownloadTask {
 
     private func perform() -> DownloadResult {
         if isCancelled { return .cancelled }
+        if let cookieError = cookieFileError() { return .failure(cookieError) }
         try? FileManager.default.createDirectory(at: request.outputDirectory, withIntermediateDirectories: true)
         let primary = runYtDlp()
         if case .cancelled = primary { return primary }
@@ -92,8 +95,21 @@ final class DownloadTask {
 
     // MARK: - yt-dlp
 
+    private func cookieFileError() -> String? {
+        let cookieFile = (request.cookiesFile as NSString).expandingTildeInPath
+        guard !cookieFile.isEmpty else { return nil }
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: cookieFile, isDirectory: &isDirectory),
+              !isDirectory.boolValue else {
+            return "쿠키 파일을 찾을 수 없습니다: \(cookieFile)"
+        }
+        return nil
+    }
+
     private func runYtDlp() -> DownloadResult {
         setStage("다운로드 준비 중")
+        let cookieFile = (request.cookiesFile as NSString).expandingTildeInPath
+
         var args: [String] = [
             "--ignore-config",
             "--newline",
@@ -131,6 +147,13 @@ final class DownloadTask {
                 args += ["--audio-quality", "0"]
             }
         }
+
+        if !cookieFile.isEmpty {
+            args += ["--cookies", cookieFile]
+        } else if !request.cookiesBrowser.isEmpty {
+            args += ["--cookies-from-browser", request.cookiesBrowser]
+        }
+
         args.append(request.url)
 
         var lastFilePath: String?
@@ -223,12 +246,18 @@ final class DownloadTask {
         var errors: [String] = []
 
         setStage("직접 다운로드 중")
-        let curlStatus = runProcess(executable: "/usr/bin/curl", arguments: [
+        var curlArguments = [
             "-L", "--fail", "--silent", "--show-error",
             "--retry", "2", "--retry-delay", "1",
             "--continue-at", "-", "--progress-bar",
-            "-o", temporary.path, request.url
-        ]) { [weak self] line, isError in
+            "-o", temporary.path
+        ]
+        let cookieFile = (request.cookiesFile as NSString).expandingTildeInPath
+        if !cookieFile.isEmpty {
+            curlArguments += ["-b", cookieFile]
+        }
+        curlArguments.append(request.url)
+        let curlStatus = runProcess(executable: "/usr/bin/curl", arguments: curlArguments) { [weak self] line, isError in
             guard let self, isError else { return }
             if let percent = Self.percent(in: line) {
                 self.onProgress(min(max(percent / 100.0, 0), 0.95), "", "")
@@ -404,11 +433,22 @@ final class DownloadTask {
 
     private func friendlyError(lines: [String]) -> String {
         let joined = lines.joined(separator: "\n")
+        let lower = joined.lowercased()
         if joined.contains("Unsupported URL") { return "지원하지 않는 URL입니다." }
         if joined.contains("HTTP Error 404") { return "404: 파일을 찾을 수 없습니다." }
         if joined.contains("HTTP Error 403") { return "403: 접근이 거부되었습니다." }
+        if lower.contains("you do not have access") || lower.contains("do not have access to this post") {
+            return "이 게시물에 접근 권한이 없습니다. 로그인 또는 멤버십(후원) 권한이 필요합니다."
+        }
+        if lower.contains("failed to decrypt") || lower.contains("failed to extract") ||
+            lower.contains("could not find") && lower.contains("cookie") ||
+            lower.contains("keychain") || lower.contains("cookie database") {
+            return "브라우저 쿠키를 읽지 못했습니다. 브라우저를 종료한 뒤 다시 시도하거나 쿠키 파일(cookies.txt)을 사용하세요."
+        }
         if joined.contains("Private video") || joined.contains("members-only") { return "비공개 또는 멤버 전용 영상입니다." }
-        if joined.contains("Sign in to confirm") || joined.contains("cookies") { return "로그인이 필요한 콘텐츠입니다. 쿠키 설정이 필요합니다." }
+        if joined.contains("Sign in to confirm") || lower.contains("login required") || lower.contains("sign in") || lower.contains("cookies") {
+            return "로그인이 필요한 콘텐츠입니다. 설정 → 인증에서 브라우저 쿠키나 쿠키 파일을 지정하세요."
+        }
         if joined.contains("ffmpeg not found") || joined.contains("ffprobe") { return "ffmpeg를 찾을 수 없습니다. 설정에서 경로를 확인하세요." }
         if joined.contains("Requested format is not available") { return "사용 가능한 오디오 형식이 없습니다." }
         if joined.contains("Video unavailable") || joined.contains("This video is unavailable") { return "사용할 수 없는 영상입니다." }

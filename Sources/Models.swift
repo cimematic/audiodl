@@ -65,6 +65,32 @@ enum VideoResolution: Int, CaseIterable, Identifiable {
     }
 }
 
+enum CookieBrowser: String, CaseIterable, Identifiable {
+    case none = ""
+    case chrome
+    case safari
+    case firefox
+    case edge
+    case brave
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .none: return "사용 안 함"
+        case .chrome: return "Chrome"
+        case .safari: return "Safari"
+        case .firefox: return "Firefox"
+        case .edge: return "Microsoft Edge"
+        case .brave: return "Brave"
+        }
+    }
+
+    var ytdlpName: String? {
+        self == .none ? nil : rawValue
+    }
+}
+
 enum DownloadStatus: Equatable {
     case queued
     case running
@@ -168,7 +194,8 @@ enum ToolLocator {
     static func version(of path: String) -> String? {        guard !path.isEmpty, FileManager.default.isExecutableFile(atPath: path) else { return nil }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)
-        process.arguments = ["--version"]
+        let isFfmpeg = URL(fileURLWithPath: path).lastPathComponent.lowercased().hasPrefix("ffmpeg")
+        process.arguments = [isFfmpeg ? "-version" : "--version"]
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
@@ -184,7 +211,8 @@ enum ToolLocator {
             .split(separator: "\n").first.map(String.init) ?? ""
         guard !output.isEmpty else { return nil }
         if output.hasPrefix("ffmpeg version ") {
-            return String(output.dropFirst("ffmpeg version ".count).prefix(24))
+            let rest = output.dropFirst("ffmpeg version ".count)
+            return String(rest.prefix(while: { !$0.isWhitespace }))
         }
         return String(output.prefix(40))
     }

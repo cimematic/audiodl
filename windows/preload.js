@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('audioDL', {
   remove: (id) => ipcRenderer.invoke('items:remove', id),
   clearFinished: () => ipcRenderer.invoke('items:clearFinished'),
   chooseOutputDir: () => ipcRenderer.invoke('output:choose'),
+  chooseCookiesFile: () => ipcRenderer.invoke('cookies:choose'),
   openOutputDir: () => ipcRenderer.invoke('output:open'),
   reveal: (filePath) => ipcRenderer.invoke('output:reveal', filePath),
   saveSettings: (patch) => ipcRenderer.invoke('settings:save', patch),

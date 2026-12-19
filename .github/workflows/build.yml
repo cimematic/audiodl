@@ -85,7 +85,7 @@ jobs:
         with:
           files: artifacts/*
           body: |
-            ## AudioDL v1.1.0
+            ## AudioDL v1.2.0
 
             URL에서 음원과 영상을 내려받는 macOS · Windows 앱입니다.
             FLAC · WAV · MP3 · 원본 오디오 · **MP4(해상도 선택)** 를 지원합니다.
@@ -95,8 +95,8 @@ jobs:
             | OS | 파일 | 설명 |
             |---|---|---|
             | macOS 14+ (Apple Silicon · Intel) | `AudioDL-macOS-universal.zip` | 압축을 풀어 `AudioDL.app`을 응용 프로그램 폴더로 이동 |
-            | Windows 10/11 (x64) | `AudioDL-Setup-1.1.0.exe` | 설치 마법사 (바로 가기 생성) |
-            | Windows 10/11 (x64) | `AudioDL-Portable-1.1.0.exe` | 설치 없이 실행하는 포터블 버전 |
+            | Windows 10/11 (x64) | `AudioDL-Setup-1.2.0.exe` | 설치 마법사 (바로 가기 생성) |
+            | Windows 10/11 (x64) | `AudioDL-Portable-1.2.0.exe` | 설치 없이 실행하는 포터블 버전 |
 
             Windows 버전에는 `yt-dlp.exe`, `ffmpeg.exe`, `ffprobe.exe`가 함께 포함되어 별도 설치가 필요 없습니다.
             macOS 버전은 `brew install yt-dlp ffmpeg`가 필요합니다.
@@ -117,5 +117,6 @@ jobs:
             - FLAC(무손실) · WAV · MP3 · 원본 오디오 추출
             - 항목별 진행률 · 속도 · 남은 시간, 동시 다운로드, 취소 · 재시도
             - 메타데이터 태그 삽입, 완료 시 알림음, 설정 저장
+            - **인증(쿠키) 지원**: 본인 계정으로 접근 권한이 있는 회원 전용/로그인 콘텐츠에 한해 브라우저 쿠키(Chrome · Safari · Firefox · Edge · Brave) 또는 `cookies.txt` 파일 사용
             - macOS CLI 모드: `audiodl <URL> -f mp4 -r 1080`
             - Windows CLI 모드: `AudioDL.exe --cli <URL> -f mp4 -r 1080`

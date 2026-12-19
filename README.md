@@ -9,6 +9,7 @@ YouTube, SoundCloud 등 `yt-dlp`가 지원하는 사이트와 직접 파일 링�
 - 항목별 진행률/속도/남은 시간, 동시 다운로드, 취소·재시도
 - **MP4 동영상 저장 + 해상도 선택 (최고 화질 / 2160p / 1440p / 1080p / 720p / 480p / 360p)**
 - 메타데이터 태그 삽입, 중복 파일 자동 넘버링, 완료 시 알림음
+- **로그인/회원 전용 콘텐츠 인증**: 브라우저 쿠키(Chrome · Safari · Firefox · Edge · Brave) 또는 `cookies.txt` 파일
 - GUI와 동일한 엔진의 CLI 모드 제공 (macOS · Windows)
 
 ## 다운로드
@@ -91,6 +92,20 @@ GitHub Actions(`.github/workflows/build.yml`)가 태그 푸시 시 macOS·Window
 | 원본 | 재인코딩 없이 원본 오디오만 추출 (m4a/webm/opus 등) |
 | MP4 | 동영상. H.264/AAC 우선, 해상도 선택 가능. 1440p 이상은 VP9/AV1 코덱이 쓰일 수 있음 |
 
+### 회원 전용 · 로그인 콘텐츠 (인증)
+
+Patreon처럼 로그인·멤버십이 필요한 사이트는 설정 → **인증 (회원 전용 · 로그인 콘텐츠)** 에서 인증 정보를 지정합니다.
+**본인 계정으로 접근 권한이 있는 콘텐츠에만 사용하세요.** 결제나 멤버십 권한 자체를 우회하지 않습니다.
+
+| 방법 | 설명 |
+|---|---|
+| 브라우저 쿠키 | Chrome · Safari · Firefox · Edge · Brave 선택, 필요 시 프로필(예: `Default`, `Profile 1`) 입력 |
+| 쿠키 파일 | 브라우저 확장 프로그램 등으로 내보낸 `cookies.txt`(Netscape 형식) 지정. 브라우저 쿠키보다 우선 |
+
+- Chrome/Edge/Brave 쿠키는 브라우저를 종료해야 읽을 수 있으며, macOS에서는 키체인 접근 허용을 묻는 창이 뜰 수 있습니다.
+- 서버가 "이 게시물에 접근 권한이 없습니다"라고 응답하면 해당 계정에 그 게시물의 멤버십/로그인 권한이 없는 것이므로 다운로드할 수 없습니다.
+- 쿠키는 로그인 인증 정보입니다. 다른 사람과 공유하거나 저장소에 올리지 마세요.
+
 ## CLI 모드
 
 ### macOS
@@ -101,6 +116,8 @@ GitHub Actions(`.github/workflows/build.yml`)가 태그 푸시 시 macOS·Window
 audiodl "https://www.youtube.com/watch?v=..." -f flac -o ~/Music/AudioDL
 audiodl "https://download.samplelib.com/mp3/sample-3s.mp3" -f mp3
 audiodl "https://www.youtube.com/watch?v=..." -f mp4 -r 1080 -o ~/Movies
+audiodl "<회원 전용 URL>" -f mp4 -r 1080 --cookies-from-browser chrome
+audiodl "<회원 전용 URL>" -f mp4 --cookies ~/Downloads/cookies.txt
 audiodl --help
 ```
 
@@ -109,6 +126,8 @@ audiodl --help
 ```powershell
 AudioDL.exe --cli "https://www.youtube.com/watch?v=..." -f mp4 -r 1080 -o "$HOME\Videos"
 AudioDL.exe --cli "https://download.samplelib.com/mp3/sample-3s.mp3" -f mp3
+AudioDL.exe --cli "<회원 전용 URL>" -f mp4 --cookies-from-browser chrome
+AudioDL.exe --cli "<회원 전용 URL>" -f mp4 --cookies "%USERPROFILE%\Downloads\cookies.txt"
 ```
 
 개발 중에는 `npm start -- --cli <URL> ...`로 실행합니다.
@@ -118,6 +137,8 @@ AudioDL.exe --cli "https://download.samplelib.com/mp3/sample-3s.mp3" -f mp3
 - `-f, --format`: `flac` · `wav` · `mp3` · `copy` · `mp4`
 - `-r, --resolution`: MP4 해상도 `best` · `2160` · `1440` · `1080` · `720` · `480` · `360` (기본 1080)
 - `-o, --out`: 저장 폴더 (기본 `~/Music/AudioDL`, Windows는 `%USERPROFILE%\Music\AudioDL`)
+- `--cookies`: `cookies.txt` 파일 경로 (지정 시 브라우저 쿠키보다 우선)
+- `--cookies-from-browser`: `chrome`, `chrome:Profile 1`, `safari`, `firefox`, `edge`, `brave`
 - 종료 코드: 성공 `0`, 실패 `1`, 잘못된 인자 `2` (macOS)
 
 ## 동작 방식
@@ -128,6 +149,7 @@ URL 추가 → 대기열 → yt-dlp(-x 또는 MP4 병합) → ffmpeg 변환 → 
 ```
 
 - 동시 다운로드 기본 3개 (설정에서 1~6)
+- 인증을 설정하면 yt-dlp에 `--cookies-from-browser <브라우저[:프로필]>` 또는 `--cookies <파일>`을 전달합니다
 - 부분 다운로드(`.part`)는 유지되어 다음 시도에서 이어받기 가능
 - macOS 설정: `~/Library/Preferences/com.bagjaedu.audiodl.plist`
 - Windows 설정: `%APPDATA%\AudioDL\settings.json`
@@ -135,7 +157,8 @@ URL 추가 → 대기열 → yt-dlp(-x 또는 MP4 병합) → ffmpeg 변환 → 
 
 ## 제한 사항
 
-- DRM 보호 콘텐츠, 로그인/쿠키가 필요한 콘텐츠는 지원하지 않습니다.
+- DRM 보호 콘텐츠는 지원하지 않습니다. 서버가 DRM으로 보호해 복호화 키를 주지 않으면 실패합니다.
+- 로그인/멤버십 콘텐츠는 **본인 계정에 접근 권한이 있을 때만** 쿠키 인증으로 받을 수 있습니다. 권한 없는 게시물은 다운로드할 수 없습니다.
 - 재생목록 전체 다운로드는 현재 단일 항목만 처리합니다.
 - 커버 이미지 임베드는 MP3에서만 동작합니다.
 - 사이트 변경으로 YouTube 추출이 깨지면 yt-dlp를 업데이트하세요 (`yt-dlp -U`).
@@ -151,6 +174,8 @@ URL 추가 → 대기열 → yt-dlp(-x 또는 MP4 병합) → ffmpeg 변환 → 
 | YouTube만 실패 | macOS: `brew upgrade yt-dlp` 후 재시도 / Windows: 최신 릴리스로 업데이트 |
 | 파일이 저장되지 않음 | 저장 폴더 쓰기 권한 확인 |
 | macOS에서 "손상된 앱" 경고 | `xattr -dr com.apple.quarantine /Applications/AudioDL.app` |
+| `이 게시물에 접근 권한이 없습니다` | 해당 게시물에 대한 로그인/멤버십 권한 확인. 권한이 있는 계정의 브라우저로 로그인 후 쿠키 설정 |
+| `브라우저 쿠키를 읽지 못했습니다` | 브라우저 종료 후 재시도, macOS는 키체인 허용, 또는 `cookies.txt` 파일 사용 |
 
 ## 구조
 
@@ -166,7 +191,7 @@ Sources/                 macOS SwiftUI 앱 소스
   CLIRunner.swift        CLI 모드
   Snapshotter.swift      `--snapshot` UI 렌더링 (개발용)
   SelfTester.swift       `--selftest` 통합 테스트 (개발용)
-Resources/Info.plist     번들 메타데이터 (v1.1.0)
+Resources/Info.plist     번들 메타데이터 (v1.2.0)
 Tools/make_icon.swift    macOS 앱 아이콘 생성
 windows/                 Windows Electron 앱 (main.js, preload.js, renderer/, scripts/)
 .github/workflows/       CI: macOS universal + Windows 설치/포터블 빌드, 태그 시 릴리스
